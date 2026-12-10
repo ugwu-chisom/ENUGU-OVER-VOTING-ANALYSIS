@@ -20,29 +20,18 @@ st.set_page_config(
 # ==========================================
 # 2. LOAD MODELS
 # ==========================================
-from pathlib import Path
+import os
 import joblib
-import streamlit as st
 
-BASE_DIR = Path(__file__).resolve().parent
-MODEL_DIR = BASE_DIR / "models"
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
-rf_path = MODEL_DIR / "random_forest_model.pkl"
-iso_path = MODEL_DIR / "isolation_forest_model.pkl"
+random_forest_model = joblib.load(
+    os.path.join(BASE_DIR, "random_forest_model.pkl")
+)
 
-if not rf_path.exists():
-    st.error(f"Random Forest model missing: {rf_path}")
-    st.stop()
-
-if not iso_path.exists():
-    st.error(f"Isolation Forest model missing: {iso_path}")
-    st.stop()
-
-rf_model = joblib.load(rf_path)
-iso_model = joblib.load(iso_path)
-
-st.success("Both machine learning models loaded successfully!")
-
+isolation_forest_model = joblib.load(
+    os.path.join(BASE_DIR, "isolation_forest_model.pkl")
+)
 # ==========================================
 # 3. APPLICATION HEADER
 # ==========================================
