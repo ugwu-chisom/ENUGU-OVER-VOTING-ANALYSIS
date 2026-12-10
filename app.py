@@ -116,6 +116,12 @@ if page == "Upload Election Data":
     if uploaded_file is not None:
         try:
             df = pd.read_csv(uploaded_file)
+            # Display actual CSV column names
+st.subheader("CSV Column Names")
+st.write(df.columns.tolist())
+
+# Clean column names
+df.columns = df.columns.str.strip()
 
             missing = [
                 col for col in required_columns
