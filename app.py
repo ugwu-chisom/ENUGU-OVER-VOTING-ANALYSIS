@@ -171,88 +171,108 @@ if page == "Dashboard":
         total_units = len(df)
         total_registered = df["Registered_Voters"].sum()
         total_accredited = df["Accredited_Voters"].sum()
-        total_votes = df["Total_Votes_Cast"].sum()
-
+        total_party_votes = df[party_columns].apply(pd.to_numeric, errors="coerce").sum().sum()
         col1, col2, col3, col4 = st.columns(4)
         col1.metric("Polling Units", total_units)
         col2.metric("Registered Voters", f"{total_registered:,.0f}")
         col3.metric("Accredited Voters", f"{total_accredited:,.0f}")
-        col4.metric("Total Votes Cast", f"{total_votes:,.0f}")
-
+        col4.metric("Votes for Listed Parties", f"{total_party_votes:,.0f}")
         st.subheader("Election Dataset")
         st.dataframe(df, use_container_width=True)
 
         st.subheader("Votes Cast by LGA")
-        lga_data = df.groupby("LGA")["Total_Votes_Cast"].sum()
-        st.bar_chart(lga_data)
 
+        lga_data = df.copy()lga_data["Recorded_Party_Votes"] = ( lga_data[party_columns].apply(pd.to_numeric, errors="coerce").sum(axis=1))st.bar_chart( lga_data.groupby("LGA")["Recorded_Party_Votes"].sum())
 # ==========================================
 # 9. OVER-VOTING DETECTION
 # ==========================================
 
 if page == "Over-Voting Detection":
-    st.header("Potential Over-Voting Detection")
+
+    st.header("Enugu Election Results Analysis")
 
     if df is None:
         st.warning("Upload election data first.")
+
     else:
         results = df.copy()
 
-        numeric = results[feature_columns].apply(
-            pd.to_numeric,
-            errors="coerce"
-        )
+        numeric_columns = [
+            "Registered_Voters",
+            "Accredited_Voters"
+        ] + party_columns
 
-        invalid = (
-            numeric.isna().any(axis=1)
-            | (numeric < 0).any(axis=1)
-            | (
-                numeric["Accredited_Voters"]
-                > numeric["Registered_Voters"]
+        for col in numeric_columns:
+            results[col] = pd.to_numeric(
+                results[col], errors="coerce"
             )
-            | (
-                numeric["Total_Votes_Cast"]
-                > numeric["Registered_Voters"]
-            )
-            | (
-                numeric["Valid_Votes"]
-                + numeric["Rejected_Votes"]
-                != numeric["Total_Votes_Cast"]
-            )
+
+        results["Recorded_Party_Votes"] = (
+            results[party_columns].sum(axis=1, min_count=1)
         )
 
         results["Record_Quality"] = np.where(
-            invalid,
+            results[numeric_columns].isna().any(axis=1),
             "Needs Verification",
             "Passed Basic Checks"
         )
 
         results["Over_Voting_Status"] = np.where(
-            numeric["Total_Votes_Cast"]
-            > numeric["Accredited_Voters"],
+            results["Recorded_Party_Votes"]
+            > results["Accredited_Voters"],
             "Potential Over-Voting",
-            "No Over-Voting Detected"
+            "Requires Full Verification"
         )
 
-        results.loc[invalid, "Over_Voting_Status"] = "Needs Verification"
+        results.loc[
+            results["Record_Quality"] == "Needs Verification",
+            "Over_Voting_Status"
+        ] = "Needs Verification"
 
-        st.subheader("Detection Results")
+        st.subheader("Election Analysis Results")
+
         st.dataframe(results, use_container_width=True)
 
         flagged = results[
-            results["Over_Voting_Status"] == "Potential Over-Voting"
+            results["Over_Voting_Status"]
+            == "Potential Over-Voting"
         ]
 
-        st.metric("Potential Over-Voting Records", len(flagged))
+        col1, col2, col3 = st.columns(3)
+
+        col1.metric("Polling Units", len(results))
+
+        col2.metric(
+            "Potentially Flagged",
+            len(flagged)
+        )
+
+        col3.metric(
+            "Requires Verification",
+            int(
+                (results["Over_Voting_Status"]
+                 == "Requires Full Verification").sum()
+            )
+        )
+
         st.subheader("Potentially Flagged Polling Units")
+
         st.dataframe(flagged, use_container_width=True)
 
         st.download_button(
-            "Download Detection Results",
+            "Download Analysis Results",
             results.to_csv(index=False),
             "enugu_overvoting_results.csv",
             "text/csv"
         )
+
+        st.info(
+            "This analysis sums the four listed party columns. "
+            "It does not represent total votes cast unless these "
+            "columns account for every party. Confirmed over-voting "
+            "requires complete election results and verification."
+        )
+
 
 # ==========================================
 # 10. MODEL ANALYSIS
