@@ -99,13 +99,14 @@ feature_columns = [
 ]
 
 # ==========================================
-# 6. DATA UPLOAD
+# 7. DATA UPLOAD
 # ==========================================
 
 if "election_data" not in st.session_state:
     st.session_state.election_data = None
 
 if page == "Upload Election Data":
+
     st.header("Upload Election Dataset")
 
     uploaded_file = st.file_uploader(
@@ -114,14 +115,16 @@ if page == "Upload Election Data":
     )
 
     if uploaded_file is not None:
+
         try:
             df = pd.read_csv(uploaded_file)
-            # Display actual CSV column names
-st.subheader("CSV Column Names")
-st.write(df.columns.tolist())
 
-# Clean column names
-df.columns = df.columns.str.strip()
+            # Display actual CSV column names
+            st.subheader("CSV Column Names")
+            st.write(df.columns.tolist())
+
+            # Clean column names
+            df.columns = df.columns.str.strip()
 
             missing = [
                 col for col in required_columns
@@ -130,15 +133,24 @@ df.columns = df.columns.str.strip()
 
             if missing:
                 st.error(f"Missing required columns: {missing}")
+
             else:
                 st.session_state.election_data = df
+
                 st.success("Dataset uploaded successfully!")
+
                 st.subheader("Dataset Preview")
-                st.dataframe(df.head(20), use_container_width=True)
+                st.dataframe(
+                    df.head(20),
+                    use_container_width=True
+                )
+
                 st.write("Dataset shape:", df.shape)
 
         except Exception as e:
             st.error(f"Unable to read dataset: {e}")
+
+
 
 # ==========================================
 # 7. RETRIEVE DATA
